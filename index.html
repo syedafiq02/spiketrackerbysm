@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Spike Tracker — Vantage Synthetic Indices</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0c0f;
+    --bg2: #111318;
+    --bg3: #181b22;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.13);
+    --text: #e8eaf0;
+    --text2: #8a8fa0;
+    --text3: #555a6a;
+    --green: #00e5a0;
+    --green-dim: rgba(0,229,160,0.12);
+    --amber: #f5a623;
+    --amber-dim: rgba(245,166,35,0.12);
+    --red: #ff4f5e;
+    --red-dim: rgba(255,79,94,0.12);
+    --blue: #4a9eff;
+    --blue-dim: rgba(74,158,255,0.1);
+    --mono: 'Space Mono', monospace;
+    --sans: 'DM Sans', sans-serif;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* grid bg */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrap { position: relative; z-index: 1; max-width: 900px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+
+  /* Header */
+  header { margin-bottom: 2.5rem; }
+  .header-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+  .logo { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+  .logo-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--green); box-shadow: 0 0 12px var(--green); animation: pulse 2s ease-in-out infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.6;transform:scale(1.3)} }
+  .logo-text { font-family: var(--mono); font-size: 13px; color: var(--green); letter-spacing: 0.1em; text-transform: uppercase; }
+  h1 { font-family: var(--mono); font-size: clamp(22px, 4vw, 32px); font-weight: 700; color: var(--text); line-height: 1.2; }
+  .subtitle { font-size: 14px; color: var(--text2); margin-top: 6px; }
+  .live-clock { font-family: var(--mono); font-size: 28px; font-weight: 700; color: var(--text); text-align: right; }
+  .live-date { font-size: 11px; color: var(--text3); text-align: right; margin-top: 3px; font-family: var(--mono); }
+
+  /* Stats row */
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 20px; }
+  .stat { background: var(--bg2); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+  .stat-label { font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.08em; font-family: var(--mono); margin-bottom: 6px; }
+  .stat-value { font-family: var(--mono); font-size: 20px; font-weight: 700; color: var(--text); line-height: 1; }
+  .stat-sub { font-size: 11px; color: var(--text2); margin-top: 4px; }
+  .stat.green .stat-value { color: var(--green); }
+  .stat.amber .stat-value { color: var(--amber); }
+  .stat.red .stat-value { color: var(--red); }
+
+  /* Main layout */
+  .main { display: grid; grid-template-columns: 1fr 320px; gap: 16px; align-items: start; }
+
+  /* Panel */
+  .panel { background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .panel-header { padding: 14px 18px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+  .panel-title { font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text2); }
+  .panel-body { padding: 16px 18px; }
+
+  /* Input area */
+  .input-row { display: flex; gap: 10px; margin-bottom: 14px; }
+  .time-input { flex: 1; background: var(--bg3); border: 1px solid var(--border2); border-radius: 8px; padding: 10px 14px; font-family: var(--mono); font-size: 18px; color: var(--text); outline: none; transition: border-color 0.2s; }
+  .time-input:focus { border-color: var(--green); }
+  .time-input::placeholder { color: var(--text3); }
+  .btn { padding: 10px 20px; border-radius: 8px; border: none; cursor: pointer; font-family: var(--mono); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; transition: all 0.15s; }
+  .btn-primary { background: var(--green); color: #000; }
+  .btn-primary:hover { background: #00ffb3; transform: translateY(-1px); }
+  .btn-primary:active { transform: translateY(0); }
+  .btn-danger { background: transparent; border: 1px solid var(--red); color: var(--red); padding: 10px 14px; }
+  .btn-danger:hover { background: var(--red-dim); }
+  .btn-sm { padding: 5px 10px; font-size: 10px; border-radius: 6px; }
+  .btn-now { background: var(--blue-dim); border: 1px solid var(--blue); color: var(--blue); }
+  .btn-now:hover { background: rgba(74,158,255,0.2); }
+
+  /* Spike list */
+  .spike-list { display: flex; flex-direction: column; gap: 0; max-height: 320px; overflow-y: auto; }
+  .spike-list::-webkit-scrollbar { width: 4px; }
+  .spike-list::-webkit-scrollbar-track { background: transparent; }
+  .spike-list::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+  .spike-item { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--border); }
+  .spike-item:last-child { border-bottom: none; }
+  .spike-num { font-family: var(--mono); font-size: 10px; color: var(--text3); min-width: 20px; }
+  .spike-time { font-family: var(--mono); font-size: 16px; font-weight: 700; color: var(--text); min-width: 60px; }
+  .spike-gap { flex: 1; }
+  .gap-bar-wrap { display: flex; align-items: center; gap: 8px; }
+  .gap-bar-bg { flex: 1; height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
+  .gap-bar-fill { height: 100%; border-radius: 2px; transition: width 0.4s ease; }
+  .gap-label { font-family: var(--mono); font-size: 11px; min-width: 48px; text-align: right; }
+  .gap-tag { font-size: 9px; font-family: var(--mono); padding: 2px 6px; border-radius: 4px; text-transform: uppercase; letter-spacing: 0.05em; }
+  .tag-fast { background: var(--blue-dim); color: var(--blue); border: 1px solid rgba(74,158,255,0.3); }
+  .tag-short { background: var(--green-dim); color: var(--green); border: 1px solid rgba(0,229,160,0.3); }
+  .tag-normal { background: var(--amber-dim); color: var(--amber); border: 1px solid rgba(245,166,35,0.3); }
+  .tag-long { background: var(--red-dim); color: var(--red); border: 1px solid rgba(255,79,94,0.3); }
+  .del-btn { background: none; border: none; color: var(--text3); cursor: pointer; font-size: 14px; padding: 2px 4px; border-radius: 4px; transition: color 0.15s; }
+  .del-btn:hover { color: var(--red); }
+  .empty-state { text-align: center; padding: 2rem; color: var(--text3); font-size: 13px; font-family: var(--mono); }
+
+  /* Right panel — estimator */
+  .estimator { display: flex; flex-direction: column; gap: 12px; }
+
+  /* Next spike countdown */
+  .next-panel { background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .next-header { padding: 12px 16px; border-bottom: 1px solid var(--border); }
+  .next-body { padding: 16px; }
+
+  .countdown-display { text-align: center; margin: 8px 0 16px; }
+  .countdown-label { font-size: 10px; font-family: var(--mono); color: var(--text3); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 4px; }
+  .countdown-value { font-family: var(--mono); font-size: 36px; font-weight: 700; line-height: 1; }
+  .cd-green { color: var(--green); text-shadow: 0 0 20px rgba(0,229,160,0.4); }
+  .cd-amber { color: var(--amber); text-shadow: 0 0 20px rgba(245,166,35,0.4); }
+  .cd-red { color: var(--red); text-shadow: 0 0 20px rgba(255,79,94,0.4); animation: blink 1s ease-in-out infinite; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.5} }
+  .cd-dim { color: var(--text3); }
+
+  /* Timeline bar */
+  .tl-wrap { margin: 12px 0; }
+  .tl-bar-bg { height: 8px; background: var(--border); border-radius: 4px; overflow: hidden; position: relative; }
+  .tl-bar-fill { height: 100%; border-radius: 4px; transition: width 0.5s ease, background 0.5s ease; }
+  .tl-labels { display: flex; justify-content: space-between; margin-top: 5px; font-size: 9px; font-family: var(--mono); color: var(--text3); }
+
+  /* Zone boxes */
+  .zones { display: flex; flex-direction: column; gap: 8px; }
+  .zone { border-radius: 8px; padding: 10px 12px; border: 1px solid; }
+  .zone-g { background: var(--green-dim); border-color: rgba(0,229,160,0.25); }
+  .zone-a { background: var(--amber-dim); border-color: rgba(245,166,35,0.25); }
+  .zone-r { background: var(--red-dim); border-color: rgba(255,79,94,0.25); }
+  .zone-header { display: flex; align-items: center; justify-content: space-between; }
+  .zone-name { font-size: 10px; font-family: var(--mono); text-transform: uppercase; letter-spacing: 0.07em; }
+  .zone-g .zone-name { color: var(--green); }
+  .zone-a .zone-name { color: var(--amber); }
+  .zone-r .zone-name { color: var(--red); }
+  .zone-time { font-family: var(--mono); font-size: 16px; font-weight: 700; }
+  .zone-g .zone-time { color: var(--green); }
+  .zone-a .zone-time { color: var(--amber); }
+  .zone-r .zone-time { color: var(--red); }
+  .zone-desc { font-size: 10px; color: var(--text2); margin-top: 3px; }
+
+  /* Status box */
+  .status-box { border-radius: 8px; padding: 10px 12px; font-size: 12px; line-height: 1.6; border: 1px solid; }
+  .status-wait { background: var(--bg3); border-color: var(--border2); color: var(--text2); }
+  .status-early { background: var(--green-dim); border-color: rgba(0,229,160,0.3); color: #a0f0d8; }
+  .status-peak { background: var(--amber-dim); border-color: rgba(245,166,35,0.3); color: #f5d070; }
+  .status-over { background: var(--red-dim); border-color: rgba(255,79,94,0.3); color: #ffaaaa; }
+  .status-none { background: var(--bg3); border-color: var(--border); color: var(--text3); font-family: var(--mono); font-size: 11px; text-align: center; padding: 14px; }
+
+  /* Chart */
+  .chart-wrap { position: relative; height: 160px; }
+
+  /* Insight */
+  .insight-box { background: var(--bg3); border-radius: 8px; padding: 10px 12px; border-left: 2px solid var(--green); font-size: 11px; color: var(--text2); line-height: 1.7; }
+  .insight-box strong { color: var(--text); }
+
+  /* Clear all */
+  .actions { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 12px; }
+
+  @media (max-width: 700px) {
+    .main { grid-template-columns: 1fr; }
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .live-clock { font-size: 22px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="header-top">
+      <div>
+        <div class="logo">
+          <div class="logo-dot"></div>
+          <span class="logo-text">Vantage · Synthetic Indices</span>
+        </div>
+        <h1>Spike Tracker</h1>
+        <p class="subtitle">SpikeUp1000 &amp; SpikeDown1000 — interval analysis &amp; next spike estimator</p>
+      </div>
+      <div>
+        <div class="live-clock" id="liveClock">--:--:--</div>
+        <div class="live-date" id="liveDate">--</div>
+      </div>
+    </div>
+  </header>
+
+  <div class="stats">
+    <div class="stat green">
+      <div class="stat-label">Session avg</div>
+      <div class="stat-value" id="st-avg">—</div>
+      <div class="stat-sub" id="st-avg-ticks">— ticks</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Median gap</div>
+      <div class="stat-value" id="st-median">—</div>
+      <div class="stat-sub">50th percentile</div>
+    </div>
+    <div class="stat amber">
+      <div class="stat-label">Fastest spike</div>
+      <div class="stat-value" id="st-min">—</div>
+      <div class="stat-sub">minimum gap</div>
+    </div>
+    <div class="stat red">
+      <div class="stat-label">Slowest spike</div>
+      <div class="stat-value" id="st-max">—</div>
+      <div class="stat-sub">maximum gap</div>
+    </div>
+  </div>
+
+  <div class="main">
+    <!-- Left: log + chart -->
+    <div style="display:flex;flex-direction:column;gap:14px;">
+
+      <!-- Input -->
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Log a spike</span>
+          <div style="display:flex;gap:6px;">
+            <button class="btn btn-sm btn-now" onclick="logNow()">+ Now</button>
+            <button class="btn btn-sm btn-danger" onclick="clearAll()">Clear all</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="input-row">
+            <input type="time" id="timeInput" class="time-input" placeholder="HH:MM">
+            <button class="btn btn-primary" onclick="addSpike()">Add Spike</button>
+          </div>
+          <div style="font-size:11px;color:var(--text3);font-family:var(--mono);">Press Enter to add · Click "+ Now" to log current time</div>
+        </div>
+      </div>
+
+      <!-- Spike list -->
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Spike log</span>
+          <span id="spike-count-label" style="font-family:var(--mono);font-size:11px;color:var(--text3);">0 spikes</span>
+        </div>
+        <div class="panel-body" style="padding:0 18px;">
+          <div class="spike-list" id="spikeList">
+            <div class="empty-state">No spikes logged yet.<br>Add your first spike above.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Chart -->
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Gap intervals chart</span>
+          <span style="font-family:var(--mono);font-size:10px;color:var(--text3);">seconds between spikes</span>
+        </div>
+        <div class="panel-body">
+          <div class="chart-wrap">
+            <canvas id="gapChart" role="img" aria-label="Bar chart showing gap intervals between consecutive spikes in seconds"></canvas>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Right: estimator -->
+    <div class="estimator">
+
+      <div class="next-panel">
+        <div class="next-header">
+          <span class="panel-title">Next spike estimate</span>
+        </div>
+        <div class="next-body">
+          <div id="no-data-msg" class="status-none">Add at least 2 spikes<br>to see estimates</div>
+          <div id="estimator-content" style="display:none;">
+            <div class="countdown-display">
+              <div class="countdown-label">Time since last spike</div>
+              <div class="countdown-value cd-dim" id="elapsed-display">—</div>
+            </div>
+            <div class="tl-wrap">
+              <div class="tl-bar-bg">
+                <div class="tl-bar-fill" id="tl-fill" style="width:0%;background:var(--green)"></div>
+              </div>
+              <div class="tl-labels">
+                <span id="tl-start">last</span>
+                <span id="tl-mid">avg</span>
+                <span id="tl-end">1.8×</span>
+              </div>
+            </div>
+            <div class="zones">
+              <div class="zone zone-g">
+                <div class="zone-header">
+                  <span class="zone-name">Early window</span>
+                  <span class="zone-time" id="z-early">—</span>
+                </div>
+                <div class="zone-desc">70% of session avg — start positioning</div>
+              </div>
+              <div class="zone zone-a">
+                <div class="zone-header">
+                  <span class="zone-name">Peak probability</span>
+                  <span class="zone-time" id="z-peak">—</span>
+                </div>
+                <div class="zone-desc" id="z-peak-desc">Session avg interval</div>
+              </div>
+              <div class="zone zone-r">
+                <div class="zone-header">
+                  <span class="zone-name">Overdue zone</span>
+                  <span class="zone-time" id="z-over">—</span>
+                </div>
+                <div class="zone-desc">140% of avg — spike statistically late</div>
+              </div>
+            </div>
+            <div class="status-box status-none" id="statusBox" style="margin-top:10px;"></div>
+            <div class="insight-box" id="insightBox" style="margin-top:10px;display:none;"></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+// ── State ──────────────────────────────────────────────────
+let spikes = []; // array of "HH:MM" strings
+let chart = null;
+const STORAGE_KEY = 'spike_tracker_v1';
+
+// ── Helpers ────────────────────────────────────────────────
+function toMins(t) {
+  const [h,m] = t.split(':').map(Number);
+  return h*60+m;
+}
+function toSecs(t) { return toMins(t)*60; }
+function addSecs(t, s) {
+  let total = toMins(t)*60 + s;
+  const h = Math.floor(total/3600)%24;
+  const m = Math.floor((total%3600)/60);
+  return String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');
+}
+function fmtGap(s) {
+  if (s < 60) return s+'s';
+  const m = Math.floor(s/60), r = s%60;
+  return r>0 ? m+'m '+r+'s' : m+'m';
+}
+function fmtSecs(s) {
+  if (s < 0) return '—';
+  const mm = Math.floor(s/60), ss = s%60;
+  return String(mm).padStart(2,'0')+':'+String(ss).padStart(2,'0');
+}
+function getGmt1() {
+  const n = new Date();
+  return new Date(n.getTime() + 60*60*1000);
+}
+function getNowStr() {
+  const g = getGmt1();
+  return String(g.getUTCHours()).padStart(2,'0')+':'+String(g.getUTCMinutes()).padStart(2,'0');
+}
+function getNowSecs() {
+  const g = getGmt1();
+  return g.getUTCHours()*3600 + g.getUTCMinutes()*60 + g.getUTCSeconds();
+}
+function gapColor(s) {
+  if (s<=120) return '#4a9eff';
+  if (s<=300) return '#00e5a0';
+  if (s<=600) return '#f5a623';
+  return '#ff4f5e';
+}
+function gapTag(s) {
+  if (s<=120) return ['fast','tag-fast'];
+  if (s<=300) return ['short','tag-short'];
+  if (s<=600) return ['normal','tag-normal'];
+  return ['long','tag-long'];
+}
+
+function getGaps() {
+  const gaps = [];
+  for (let i=1; i<spikes.length; i++) {
+    gaps.push((toMins(spikes[i]) - toMins(spikes[i-1]))*60);
+  }
+  return gaps;
+}
+
+// ── Storage ────────────────────────────────────────────────
+function save() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(spikes)); } catch(e){}
+}
+function load() {
+  try {
+    const d = localStorage.getItem(STORAGE_KEY);
+    if (d) spikes = JSON.parse(d);
+  } catch(e){}
+}
+
+// ── Clock ──────────────────────────────────────────────────
+function tickClock() {
+  const n = new Date();
+
+  // Add 3 hours for GMT+3
+  const strict = new Date(n.getTime() + 3 * 60 * 60 * 1000);
+
+  const utcH = strict.getUTCHours();
+  const utcM = strict.getUTCMinutes();
+  const utcS = strict.getUTCSeconds();
+
+  document.getElementById('liveClock').textContent =
+    String(utcH).padStart(2, '0') + ':' +
+    String(utcM).padStart(2, '0') + ':' +
+    String(utcS).padStart(2, '0');
+
+  document.getElementById('liveDate').textContent =
+    strict.toLocaleDateString('en-GB', {
+      timeZone: 'UTC',
+      weekday: 'short',
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric'
+    }) + ' · GMT+3';
+}
+
+setInterval(tickClock, 1000);
+tickClock();
+
+// ── Add / Remove Spikes ────────────────────────────────────
+function addSpike() {
+  const inp = document.getElementById('timeInput');
+  const val = inp.value;
+  if (!val) return;
+  if (spikes.includes(val)) {
+    inp.style.borderColor = 'var(--red)';
+    setTimeout(()=>inp.style.borderColor='', 800);
+    return;
+  }
+  spikes.push(val);
+  spikes.sort();
+  save();
+  inp.value = '';
+  render();
+}
+function logNow() {
+  const t = getNowStr();
+  if (!spikes.includes(t)) {
+    spikes.push(t);
+    spikes.sort();
+    save();
+    render();
+  }
+}
+function removeSpike(t) {
+  spikes = spikes.filter(s=>s!==t);
+  save();
+  render();
+}
+function clearAll() {
+  if (spikes.length === 0) return;
+  if (confirm('Clear all spike data?')) {
+    spikes = [];
+    save();
+    render();
+  }
+}
+
+// Enter key
+document.addEventListener('DOMContentLoaded', ()=>{
+  document.getElementById('timeInput').addEventListener('keydown', e=>{
+    if (e.key==='Enter') addSpike();
+  });
+});
+
+// ── Render spike list ──────────────────────────────────────
+function renderList() {
+  const el = document.getElementById('spikeList');
+  document.getElementById('spike-count-label').textContent = spikes.length + ' spike' + (spikes.length!==1?'s':'');
+  if (spikes.length === 0) {
+    el.innerHTML = '<div class="empty-state">No spikes logged yet.<br>Add your first spike above.</div>';
+    return;
+  }
+  const gaps = getGaps();
+  const maxG = gaps.length ? Math.max(...gaps) : 1;
+  let html = '';
+  spikes.forEach((t,i)=>{
+    const g = i>0 ? gaps[i-1] : null;
+    const barW = g ? Math.round((g/maxG)*100) : 0;
+    const col = g ? gapColor(g) : 'transparent';
+    const [tagText, tagClass] = g ? gapTag(g) : ['',''];
+    html += `<div class="spike-item">
+      <span class="spike-num">${i+1}</span>
+      <span class="spike-time">${t}</span>
+      <div class="spike-gap">
+        ${g!==null ? `<div class="gap-bar-wrap">
+          <div class="gap-bar-bg"><div class="gap-bar-fill" style="width:${barW}%;background:${col}"></div></div>
+          <span class="gap-label" style="color:${col}">${fmtGap(g)}</span>
+          <span class="gap-tag ${tagClass}">${tagText}</span>
+        </div>` : '<span style="font-size:10px;color:var(--text3);font-family:var(--mono);">first spike</span>'}
+      </div>
+      <button class="del-btn" onclick="removeSpike('${t}')" title="Remove">✕</button>
+    </div>`;
+  });
+  el.innerHTML = html;
+  // scroll to bottom
+  el.scrollTop = el.scrollHeight;
+}
+
+// ── Render stats ───────────────────────────────────────────
+function renderStats() {
+  const gaps = getGaps();
+  if (gaps.length === 0) {
+    ['st-avg','st-median','st-min','st-max'].forEach(id=>document.getElementById(id).textContent='—');
+    document.getElementById('st-avg-ticks').textContent='— ticks';
+    return;
+  }
+  const avg = Math.round(gaps.reduce((a,b)=>a+b,0)/gaps.length);
+  const sorted = [...gaps].sort((a,b)=>a-b);
+  const median = sorted[Math.floor(sorted.length/2)];
+  const mn = Math.min(...gaps);
+  const mx = Math.max(...gaps);
+  document.getElementById('st-avg').textContent = fmtGap(avg);
+  document.getElementById('st-avg-ticks').textContent = avg + ' ticks';
+  document.getElementById('st-median').textContent = fmtGap(median);
+  document.getElementById('st-min').textContent = fmtGap(mn);
+  document.getElementById('st-max').textContent = fmtGap(mx);
+}
+
+// ── Render chart ───────────────────────────────────────────
+function renderChart() {
+  const gaps = getGaps();
+  const canvas = document.getElementById('gapChart');
+  if (chart) { chart.destroy(); chart = null; }
+  if (gaps.length === 0) return;
+
+  const labels = gaps.map((g,i)=>`${spikes[i]}→${spikes[i+1]}`);
+  const colors = gaps.map(g=>gapColor(g));
+  const avg = Math.round(gaps.reduce((a,b)=>a+b,0)/gaps.length);
+
+  chart = new Chart(canvas, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Gap (seconds)',
+        data: gaps,
+        backgroundColor: colors.map(c=>c+'44'),
+        borderColor: colors,
+        borderWidth: 1.5,
+        borderRadius: 4,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: ctx => ' ' + fmtGap(ctx.raw) + ' (' + ctx.raw + ' ticks)'
+          },
+          backgroundColor: '#181b22',
+          borderColor: 'rgba(255,255,255,0.1)',
+          borderWidth: 1,
+          titleColor: '#8a8fa0',
+          bodyColor: '#e8eaf0',
+          titleFont: { family: 'Space Mono', size: 10 },
+          bodyFont: { family: 'Space Mono', size: 12 }
+        },
+        annotation: {}
+      },
+      scales: {
+        x: {
+          ticks: {
+            color: '#555a6a',
+            font: { family: 'Space Mono', size: 9 },
+            maxRotation: 45,
+            autoSkip: gaps.length > 8
+          },
+          grid: { color: 'rgba(255,255,255,0.04)' }
+        },
+        y: {
+          ticks: {
+            color: '#555a6a',
+            font: { family: 'Space Mono', size: 9 },
+            callback: v => fmtGap(v)
+          },
+          grid: { color: 'rgba(255,255,255,0.04)' }
+        }
+      }
+    }
+  });
+}
+
+// ── Render estimator ───────────────────────────────────────
+function renderEstimator() {
+  const gaps = getGaps();
+  const noData = document.getElementById('no-data-msg');
+  const content = document.getElementById('estimator-content');
+
+  if (spikes.length < 2) {
+    noData.style.display = 'block';
+    content.style.display = 'none';
+    return;
+  }
+  noData.style.display = 'none';
+  content.style.display = 'block';
+
+  const avg = Math.round(gaps.reduce((a,b)=>a+b,0)/gaps.length);
+  const lastSpike = spikes[spikes.length-1];
+  const earlyTime = addSecs(lastSpike, Math.round(avg*0.7));
+  const peakTime  = addSecs(lastSpike, avg);
+  const lateTime  = addSecs(lastSpike, Math.round(avg*1.4));
+
+  document.getElementById('z-early').textContent = earlyTime;
+  document.getElementById('z-peak').textContent  = peakTime;
+  document.getElementById('z-over').textContent  = lateTime+'+';
+  document.getElementById('z-peak-desc').textContent = 'Session avg = '+fmtGap(avg);
+  document.getElementById('tl-mid').textContent = peakTime;
+  document.getElementById('tl-end').textContent = addSecs(lastSpike, Math.round(avg*1.8));
+
+  // insight
+  const shortCount = gaps.filter(g=>g<=120).length;
+  const insightEl = document.getElementById('insightBox');
+  if (gaps.length >= 3) {
+    insightEl.style.display = 'block';
+    const clusterPct = Math.round((shortCount/gaps.length)*100);
+    insightEl.innerHTML = `<strong>Session insight:</strong> Your avg is <strong>${fmtGap(avg)}</strong> vs the theoretical 1,000s default. 
+    ${shortCount > 0 ? `<strong>${clusterPct}%</strong> of gaps were under 2 min — cluster spikes detected.` : 'No tight clustering observed yet.'}
+    Use your session avg, not 1,000 ticks, as your reference.`;
+  } else {
+    insightEl.style.display = 'none';
+  }
+}
+
+// ── Live estimator tick ────────────────────────────────────
+function tickEstimator() {
+  const gaps = getGaps();
+  if (spikes.length < 2) return;
+
+  const avg = Math.round(gaps.reduce((a,b)=>a+b,0)/gaps.length);
+  const lastSpike = spikes[spikes.length-1];
+  const lastSecs = toMins(lastSpike)*60;
+  const nowSecs = getNowSecs();
+  let elapsed = nowSecs - lastSecs;
+  if (elapsed < 0) elapsed += 86400;
+
+  const elapsedEl = document.getElementById('elapsed-display');
+  const fillEl = document.getElementById('tl-fill');
+  const statusEl = document.getElementById('statusBox');
+
+  elapsedEl.textContent = fmtSecs(elapsed);
+
+  const maxForBar = avg*1.8;
+  const pct = Math.min((elapsed/maxForBar)*100, 100);
+  fillEl.style.width = pct+'%';
+
+  if (elapsed < avg*0.7) {
+    const remain = Math.round(avg*0.7 - elapsed);
+    elapsedEl.className = 'countdown-value cd-dim';
+    fillEl.style.background = 'var(--blue)';
+    statusEl.className = 'status-box status-wait';
+    statusEl.textContent = 'Waiting — early window in ~'+fmtSecs(remain);
+  } else if (elapsed < avg) {
+    elapsedEl.className = 'countdown-value cd-green';
+    fillEl.style.background = 'var(--green)';
+    statusEl.className = 'status-box status-early';
+    statusEl.textContent = 'Early window open. Consider positioning now. Peak at '+addSecs(lastSpike, avg)+'.';
+  } else if (elapsed < avg*1.4) {
+    elapsedEl.className = 'countdown-value cd-amber';
+    fillEl.style.background = 'var(--amber)';
+    statusEl.className = 'status-box status-peak';
+    statusEl.textContent = 'Peak zone — spike could fire any moment. Stay positioned with stop-loss set.';
+  } else {
+    elapsedEl.className = 'countdown-value cd-red';
+    fillEl.style.background = 'var(--red)';
+    statusEl.className = 'status-box status-over';
+    statusEl.textContent = 'OVERDUE — '+fmtSecs(elapsed)+' elapsed. Statistically late. High probability zone. Maximum alertness.';
+  }
+}
+
+// ── Full render ────────────────────────────────────────────
+function render() {
+  renderList();
+  renderStats();
+  renderChart();
+  renderEstimator();
+  tickEstimator();
+}
+
+// ── Init ───────────────────────────────────────────────────
+load();
+render();
+setInterval(tickEstimator, 1000);
+
+// Preload with sample data if empty
+if (spikes.length === 0) {
+  // start empty, user can add their own
+}
+</script>
+</body>
+</html>
