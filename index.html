@@ -234,22 +234,24 @@
     <div style="display:flex;flex-direction:column;gap:14px;">
 
       <!-- Input -->
-      <div class="panel">
-        <div class="panel-header">
-          <span class="panel-title">Log a spike</span>
-          <div style="display:flex;gap:6px;">
-            <button class="btn btn-sm btn-now" onclick="logNow()">+ Now</button>
-            <button class="btn btn-sm btn-danger" onclick="clearAll()">Clear all</button>
-          </div>
-        </div>
-        <div class="panel-body">
-          <div class="input-row">
-            <input type="time" id="timeInput" class="time-input" placeholder="HH:MM">
-            <button class="btn btn-primary" onclick="addSpike()">Add Spike</button>
-          </div>
-          <div style="font-size:11px;color:var(--text3);font-family:var(--mono);">Press Enter to add · Click "+ Now" to log current time</div>
-        </div>
-      </div>
+<div class="panel">
+  <div class="panel-header">
+    <span class="panel-title">Log a spike</span>
+    <div style="display:flex;gap:6px;">
+      <button class="btn btn-sm btn-now" onclick="logNow()">+ Now</button>
+      <button class="btn btn-sm btn-danger" onclick="clearAll()">Clear all</button>
+    </div>
+  </div>
+  <div class="panel-body">
+    <div class="input-row">
+      <input type="time" id="timeInput" class="time-input" placeholder="HH:MM">
+      <button class="btn btn-primary" onclick="addSpike()">Add Spike</button>
+    </div>
+    <div style="font-size:11px;color:var(--text3);font-family:var(--mono);">
+      Press Enter to add · Click "+ Now" to log current time
+    </div>
+  </div>
+</div>
 
       <!-- Spike list -->
       <div class="panel">
